@@ -1,1 +1,1 @@
-fix(templates): tidy the bug form.
+fix(bucket): tidy the bug form.
