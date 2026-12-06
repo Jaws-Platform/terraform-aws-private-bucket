@@ -62,8 +62,23 @@ variable "recovery_role" {
   }
 }
 
+variable "reader_role" {
+  description = "Optional workload-account IAM role ARN for reading current objects under prefix by exact key."
+  type        = string
+  default     = ""
+  nullable    = false
+  validation {
+    condition = var.reader_role == "" || (
+      can(regex("^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$", var.reader_role)) &&
+      try(split(":", var.reader_role)[4] == split(":", var.provision_role)[4], false) &&
+      !contains([var.provision_role, var.data_role, var.recovery_role], var.reader_role)
+    )
+    error_message = "Omit reader_role or supply a distinct IAM role ARN in the provisioning account."
+  }
+}
+
 variable "prefix" {
-  description = "Literal object-key directory prefix allowed for the data role, including its trailing slash."
+  description = "Literal object-key directory prefix allowed for the data and optional reader roles, including its trailing slash."
   type        = string
   nullable    = false
   validation {

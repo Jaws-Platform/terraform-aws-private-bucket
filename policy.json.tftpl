@@ -7,7 +7,7 @@
       "Principal": "*",
       "Action": "s3:*",
       "Resource": ["arn:aws:s3:::${name}", "arn:aws:s3:::${name}/*"],
-      "Condition": {"ArnNotEquals": {"aws:PrincipalArn": ["${provision_role}", "${recovery_role}", "${data_role}"]}}
+      "Condition": {"ArnNotEquals": {"aws:PrincipalArn": ["${provision_role}", "${recovery_role}", "${data_role}"%{ if reader_role != "" }, "${reader_role}"%{ endif }]}}
     },
     {
       "Sid": "Transport",
@@ -86,6 +86,27 @@
       "Principal": {"AWS": "${recovery_role}"},
       "Action": ["s3:GetObject", "s3:GetObjectVersion"],
       "Resource": "arn:aws:s3:::${name}/*"
-    }
+    }%{ if reader_role != "" },
+    {
+      "Sid": "Reader",
+      "Effect": "Allow",
+      "Principal": {"AWS": "${reader_role}"},
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::${name}/${prefix}*"
+    },
+    {
+      "Sid": "ReaderActions",
+      "Effect": "Deny",
+      "Principal": {"AWS": "${reader_role}"},
+      "NotAction": "s3:GetObject",
+      "Resource": ["arn:aws:s3:::${name}", "arn:aws:s3:::${name}/*"]
+    },
+    {
+      "Sid": "ReaderPrefixBoundary",
+      "Effect": "Deny",
+      "Principal": {"AWS": "${reader_role}"},
+      "Action": "s3:GetObject",
+      "NotResource": "arn:aws:s3:::${name}/${prefix}*"
+    }%{ endif }
   ]
 }

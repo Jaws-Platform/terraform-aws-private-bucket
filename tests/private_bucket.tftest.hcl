@@ -12,6 +12,13 @@ variables {
 run "private_bucket_plan" {
   command = plan
   assert {
+    condition = (
+      length(jsondecode(aws_s3_bucket_policy.private.policy).Statement) == 11 &&
+      alltrue([for s in jsondecode(aws_s3_bucket_policy.private.policy).Statement : !startswith(s.Sid, "Reader")])
+    )
+    error_message = "Omitting reader_role must preserve the original three-role policy."
+  }
+  assert {
     condition     = aws_s3_bucket.private.force_destroy == false && aws_s3_bucket.private.tags.JAWSBinding == var.binding
     error_message = "bucket must retain data and identify its reservation"
   }
@@ -81,6 +88,78 @@ run "recorded_legacy_bucket_preserves_recovery" {
     )
     error_message = "The original bucket and recovery principal must retain access to stored versions."
   }
+}
+
+run "reader_can_only_fetch_current_objects_under_the_selected_prefix" {
+  command = plan
+  variables {
+    name        = "science-fixtures"
+    prefix      = "samples/pinned/"
+    reader_role = "arn:aws:iam::111122223333:role/workloads/sample-reader"
+  }
+  assert {
+    condition = (
+      length(jsondecode(aws_s3_bucket_policy.private.policy).Statement) == 14 &&
+      toset(one([for s in jsondecode(aws_s3_bucket_policy.private.policy).Statement : s.Condition.ArnNotEquals["aws:PrincipalArn"] if s.Sid == "PrivateRoles"])) == toset([var.provision_role, var.recovery_role, var.data_role, var.reader_role])
+    )
+    error_message = "Only the four selected roles may cross the bucket's principal boundary."
+  }
+  assert {
+    condition = jsonencode([for s in jsondecode(aws_s3_bucket_policy.private.policy).Statement : s if startswith(s.Sid, "Reader")]) == jsonencode([
+      {
+        Sid       = "Reader"
+        Effect    = "Allow"
+        Principal = { AWS = var.reader_role }
+        Action    = "s3:GetObject"
+        Resource  = "arn:aws:s3:::science-fixtures/samples/pinned/*"
+      },
+      {
+        Sid       = "ReaderActions"
+        Effect    = "Deny"
+        Principal = { AWS = var.reader_role }
+        NotAction = "s3:GetObject"
+        Resource  = ["arn:aws:s3:::science-fixtures", "arn:aws:s3:::science-fixtures/*"]
+      },
+      {
+        Sid         = "ReaderPrefixBoundary"
+        Effect      = "Deny"
+        Principal   = { AWS = var.reader_role }
+        Action      = "s3:GetObject"
+        NotResource = "arn:aws:s3:::science-fixtures/samples/pinned/*"
+      }
+    ])
+    error_message = "Deny all other S3 actions and reads outside the approved prefix even under broader identity grants."
+  }
+}
+
+run "reject_reader_in_another_account" {
+  command = plan
+  variables { reader_role = "arn:aws:iam::444455556666:role/reader" }
+  expect_failures = [var.reader_role]
+}
+
+run "reject_reader_wildcard" {
+  command = plan
+  variables { reader_role = "arn:aws:iam::111122223333:role/*" }
+  expect_failures = [var.reader_role]
+}
+
+run "reject_reader_as_data_role" {
+  command = plan
+  variables { reader_role = "arn:aws:iam::111122223333:role/importer" }
+  expect_failures = [var.reader_role]
+}
+
+run "reject_reader_as_recovery_role" {
+  command = plan
+  variables { reader_role = "arn:aws:iam::111122223333:role/recovery" }
+  expect_failures = [var.reader_role]
+}
+
+run "reject_reader_as_provision_role" {
+  command = plan
+  variables { reader_role = "arn:aws:iam::111122223333:role/provision" }
+  expect_failures = [var.reader_role]
 }
 
 run "reject_wildcard_prefix" {
