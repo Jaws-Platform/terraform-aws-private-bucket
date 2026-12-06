@@ -1,6 +1,6 @@
 # Plan a private S3 bucket
 
-Start with an empty directory containing this example. Install OpenTofu 1.13.11 and configure AWS credentials for your provisioning role. The role must belong to the workload account. All three named IAM roles must exist before apply.
+Start with an empty directory containing this example. Install OpenTofu 1.13.11 and configure AWS credentials for your provisioning role. The role must belong to the workload account. All named IAM roles must exist before apply. Omit `reader_role` if the application has no separate reader.
 
 ```sh
 cp terraform.tfvars.example terraform.tfvars

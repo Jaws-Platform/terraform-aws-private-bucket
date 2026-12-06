@@ -23,6 +23,12 @@ variable "data_role" {
   type        = string
 }
 
+variable "reader_role" {
+  description = "Optional workload-account IAM role ARN for reading current objects by key."
+  type        = string
+  default     = ""
+}
+
 variable "recovery_role" {
   description = "Independent IAM role with version read access."
   type        = string

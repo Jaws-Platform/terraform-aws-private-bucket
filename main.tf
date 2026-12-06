@@ -46,6 +46,7 @@ resource "aws_s3_bucket_policy" "private" {
     provision_role = var.provision_role
     recovery_role  = var.recovery_role
     data_role      = var.data_role
+    reader_role    = var.reader_role
     prefix         = var.prefix
   })
   depends_on = [
