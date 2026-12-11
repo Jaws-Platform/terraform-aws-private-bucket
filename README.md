@@ -1,41 +1,57 @@
-[![JWall Engineering](https://raw.githubusercontent.com/JWall-Engineering/jwall-engineering-branding/main/assets/banner/jwall-engineering-readme-banner.png)](https://github.com/JWall-Engineering)
+[![JAWS](https://raw.githubusercontent.com/Jaws-Platform/jaws-branding/main/assets/banner/jaws-readme-banner.png)](https://github.com/Jaws-Platform)
 
-# repository-template
+# terraform-aws-private-bucket
 
-[![GitHub release](https://img.shields.io/github/v/release/JWall-Engineering/repository-template?label=release)](https://github.com/JWall-Engineering/repository-template/releases/latest)
-[![CI](https://github.com/JWall-Engineering/repository-template/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/JWall-Engineering/repository-template/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/JWall-Engineering/repository-template/blob/main/LICENSE)
+[![GitHub release](https://img.shields.io/github/v/release/Jaws-Platform/terraform-aws-private-bucket?label=release)](https://github.com/Jaws-Platform/terraform-aws-private-bucket/releases/latest)
+[![CI](https://github.com/Jaws-Platform/terraform-aws-private-bucket/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/Jaws-Platform/terraform-aws-private-bucket/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Jaws-Platform/terraform-aws-private-bucket/blob/main/LICENSE)
 
-The standard every one of my projects starts from: how its GitHub organization is set up, how each repository in it works, and a working copy of every file those rules call for. The repository follows its own conventions, so what's here is known to pass its own CI.
+Create a versioned S3 general purpose bucket with bucket-owner-enforced ownership, all four public access blocks and AES256 server-side encryption. The bucket policy restricts access to the provisioning role, a data role scoped to one object prefix, an optional reader for current objects in that prefix and an independent recovery role that can list and read object versions. The bucket has `prevent_destroy` enabled.
 
-## The conventions
+## Use the module
 
-| Document | Covers |
+Configure the default or an aliased AWS provider in your calling root. Use the commercial AWS partition with OpenTofu **1.13.11** and `hashicorp/aws` **6.73.0**. The module applies the exact name you supply. [OpenTofu Registry listing](https://search.opentofu.org/module/jaws-platform/private-bucket/aws/latest) · [Runnable standalone example](examples/standalone/README.md)
+
+```hcl
+module "private_bucket" {
+  source  = "registry.opentofu.org/jaws-platform/private-bucket/aws"
+  version = "0.2.0"
+
+  name           = var.name
+  binding        = var.binding
+  provision_role = var.provision_role
+  data_role      = var.data_role
+  reader_role    = var.reader_role
+  recovery_role  = var.recovery_role
+  prefix         = var.prefix
+}
+```
+
+## Inputs
+
+All inputs are strings. Only `reader_role` is optional.
+
+| Input | Meaning |
 | --- | --- |
-| [organization-conventions.md](organization-conventions.md) | When a project gets its own GitHub organization, naming, the standard `.github` and `<project>-branding` repositories, the per-organization release bot and organization secrets, Jaws for all cloud infrastructure, and the new organization checklist |
-| [repository-conventions.md](repository-conventions.md) | One-line Conventional Commits with a shared set of types and a per-repository set of scopes, commitlint, pull requests, issues, merging, CI, Jaws, Release Please, the README header, and the new repository checklist |
-| [ways-of-working.md](ways-of-working.md) | How work moves: an issue for everything, one GitHub Projects board per organization with the statuses `BACKLOG`, `IN PROGRESS`, `BLOCKED` and `DONE`, assignees, and how coding agents take part through the label-driven tasks in `ai-automation` |
+| `name` | Exact physical bucket name, including any prefix or collision suffix already selected by the caller. |
+| `binding` | Stable 32-character lowercase hexadecimal identifier written to the `JAWSBinding` ownership tag. |
+| `provision_role` | IAM role ARN for the caller's AWS provider. This role needs identity-based permission to manage the bucket. |
+| `data_role` | Distinct IAM role in the provisioning account. It can put and read objects and read specific versions under `prefix`, and list keys in that prefix. |
+| `reader_role` | Distinct IAM role in the provisioning account. It can read current objects under `prefix` using `s3:GetObject`. Omission or an empty string preserves the three-role policy. |
+| `recovery_role` | Independent IAM role that can list versions and read any object version. Cross-account recovery also requires permission on the role in its home account. |
+| `prefix` | Literal object-key directory path ending in `/`, such as `results/daily/`. Segments accept letters, digits, underscores, dots, hyphens and `+=,@`. Wildcards and traversal segments are rejected. |
 
-## The files a new repository copies
+Use the reader for consumers that know their object keys. The policy explicitly denies reads outside the prefix and all other S3 actions on this bucket, including listing, version reads, writes and deletes. These restrictions also apply when the reader's identity policy grants broader permissions. The prefix is shared with the data role.
 
-| Path | What it is |
+## Outputs
+
+| Output | Value |
 | --- | --- |
-| `commitlint.config.mjs` | The shared types and this repository's `SCOPES`; replace the scopes with the new repository's own |
-| `tools/commitlint/` | The local rules `only-coauthor-trailers`, `single-scope` and `subject-lowercase`, with unit tests, and the scopes drift test |
-| `tools/workflows/` | The check that every action under `.github/` is pinned to a full commit SHA with its version beside it, with unit tests |
-| `tests/commitlint/`, `scripts/test-commitlint.sh` | Fixture messages that must pass or fail, and their runner |
-| `package.json`, `.pre-commit-config.yaml` | commitlint and the local `commit-msg` hook |
-| `.github/workflows/ci.yml` | The `commitlint` and `commitlint-rules` jobs, never on `edited` |
-| `.github/workflows/pr-title.yml` | The `pr-title` job, the only one that runs when a pull request is edited |
-| `.github/workflows/release-please.yml`, `release-please-config.json`, `.release-please-manifest.json`, `version.txt` | Release Please with the release bot |
-| `.github/pull_request_template.md` | The one pull request template |
-| `.github/ISSUE_TEMPLATE/` | The Bug, Feature and Task forms, with blank issues off |
-| `.github/dependabot.yml`, `.github/CODEOWNERS` | Weekly updates as `chore(deps)`, and the owner |
-| `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `LICENSE` | The rules for agents and people, and the MIT license |
-| `scripts/apply-repo-settings.sh` | Merge settings, labels and the `main` ruleset, through the GitHub API |
+| `bucket_name` | Physical S3 bucket name. |
+| `bucket_arn` | S3 bucket ARN. |
 
-The three conventions documents, this README and `CHANGELOG.md` belong to this repository only; a new repository writes its own README and lets Release Please create its changelog.
+## Operating an existing bucket
 
-What changed in each version of the conventions is in [CHANGELOG.md](CHANGELOG.md), which Release Please writes from the commits; pin a project to a [release](https://github.com/JWall-Engineering/repository-template/releases) when it needs to say which version of the conventions it follows.
+Keep its recorded name, binding, role ARNs and prefix. The caller manages credentials, backend, state locking, approval and recovery. JAWS Core also verifies ownership and enforces quota and grants. Switching from Core’s original root resources requires a qualified state move for each of the six resources. The standalone example is for a new bucket.
 
-Contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md); the rules for coding agents are in [AGENTS.md](AGENTS.md).
+[Contributing and releases](CONTRIBUTING.md) · [MIT license](LICENSE)

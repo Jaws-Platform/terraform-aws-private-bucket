@@ -1,0 +1,8 @@
+region         = "us-west-2"
+name           = "example-team-reviewed-results"
+binding        = "0123456789abcdef0123456789abcdef"
+provision_role = "arn:aws:iam::111122223333:role/bucket-provisioner"
+data_role      = "arn:aws:iam::111122223333:role/results-writer"
+reader_role    = "arn:aws:iam::111122223333:role/results-reader"
+recovery_role  = "arn:aws:iam::444455556666:role/version-reader"
+prefix         = "results/"
